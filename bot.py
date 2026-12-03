@@ -240,7 +240,12 @@ EXTRACT_JS = r"""
     const cands = [a.getAttribute('title'), ...named, ...lines, imgAlt]
       .map(s => (s || '').split('\n')[0].trim())
       .filter(s => s.length >= 8 && !notTitle.test(s) && !/\d\s*TL$/i.test(s));
-    const title = (cands[0] || '').trim();
+    let title = (cands[0] || '').trim();
+    // Görünen ad, title alanının markalı hâliyse (örn. "Loft " + "Regular Fit Erkek Sweatshirt") onu kullan
+    const branded = cands.find(s => s !== title && s.length > title.length && s.length < title.length + 40
+      && s.toLowerCase().endsWith(title.toLowerCase())
+      && !title.toLowerCase().includes(s.slice(0, s.length - title.length).trim().toLowerCase()));
+    if (branded) title = branded;
     if (!title) continue;
     const bits = [];
     for (const x of el.querySelectorAll('*')) {
