@@ -501,6 +501,24 @@ LOWPRICE_JS = r"""
 """
 
 
+ANALIZ_JS = r"""
+() => {
+  const lab = [...document.querySelectorAll('span, div, p, dt, li')]
+    .filter(e => /Dönem İçi En Düşük/i.test(e.textContent || ''))
+    .sort((a, b) => a.textContent.length - b.textContent.length)[0];
+  if (!lab) return null;
+  let row = lab;
+  for (let i = 0; i < 3 && row && !/\d/.test(row.textContent); i++) row = row.parentElement;
+  const panel = lab.closest('[role=tabpanel], [role=dialog], dialog, section');
+  const act = [...document.querySelectorAll('label.active, [role=tab][aria-selected=true]')]
+    .map(e => (e.textContent || '').trim()).find(t => /^(1 Yıl|6 Ay|1 Ay|1 Hafta)$/.test(t));
+  const head = act || '';
+  return { min: (row ? row.textContent : '').replace(/\s+/g, ' '), head,
+           panel: panel ? panel.textContent.replace(/\s+/g, ' ').slice(0, 300) : '' };
+}
+"""
+
+
 async def akakce_check(page, p):
     """Ürünü Akakçe'de kontrol eder. Döner: (geçti_mi, sebep, akakçe_en_ucuz)"""
     sc, best = await akakce_find(page, p["title"])
@@ -516,18 +534,33 @@ async def akakce_check(page, p):
     low = await page.evaluate(LOWPRICE_JS)
     if not await page.evaluate(SECTION_JS):
         return False, "fiyat geçmişi yok", low
-    sec = await page.evaluate(SECTION_JS) or {"text": ""}
-    m = re.search(r"Bu (ürün|fiyat)[^\n.]*\.?", sec["text"] or "")
-    txt = m.group(0) if m else ""
-    if re.search(r"daha düşük fiyat gördü", txt, re.I):
-        return False, "son 1 ayda daha düşük görmüş", low
-    if not re.search(r"son 1 ay\w*\s+en ucuz", txt, re.I):
-        return False, f"cümle okunamadı: {txt[:60] or '(yok)'}", low
+    # Akakçe "Fiyat analizini detaylı gör" penceresi: varsayılan 6 aylık dönem
+    min6 = None
+    try:
+        await page.get_by_text(re.compile(r"Fiyat analizini detayl", re.I)).first.click(timeout=6000)
+        await page.wait_for_selector("text=/Dönem İçi En Düşük/i", timeout=10000)
+        try:  # 6 Ay seçili olsun (varsayılan zaten 6 Ay)
+            await page.get_by_text("6 Ay", exact=True).first.click(timeout=3000)
+        except Exception:
+            pass
+        await page.wait_for_timeout(1500)
+        panel = await page.evaluate(ANALIZ_JS)
+        if panel and panel["head"] == "6 Ay":
+            min6 = first_price(panel["min"])
+    except Exception:
+        pass
+    if min6 is None:
+        return False, "6 aylık analiz okunamadı", low
     if low is None:
-        return False, "Akakçe fiyatı okunamadı", low
-    if p["new"] and p["new"] > low * AKAKCE_TOLERANS:
-        return False, f"Akakçe'de daha ucuz", low
-    return True, "1 ayın en düşüğü (Akakçe)", low
+        low = min6
+    ours = p["new"]
+    if not ours:
+        return False, "fiyat yok", low
+    if ours > min6 * AKAKCE_TOLERANS:
+        return False, f"6 ayda daha düşük görmüş ({fmt_price(min6)} TL)", low
+    if ours > low * AKAKCE_TOLERANS:
+        return False, "Akakçe'de daha ucuz", low
+    return True, f"6 ayın en düşüğü (Akakçe, dönem en düşük {fmt_price(min6)} TL)", low
 
 
 async def akakce_filter(page, cands, report):
@@ -542,7 +575,7 @@ async def akakce_filter(page, cands, report):
     for p in cands:
         key = p["url"]
         c = cache.get(key)
-        if c and c.get("price") == p["new"]:
+        if c and c.get("price") == p["new"] and not c["why"].startswith(("cümle", "6 aylık analiz")):
             ok, why, low = c["ok"], c["why"] + " (önbellek)", c.get("low")
         else:
             if checked >= AKAKCE_MAX_KONTROL:
@@ -623,7 +656,7 @@ async def lowest_filter(page, cands, report, hist, today):
             to_akakce.append(p)
     if to_akakce:
         for p in await akakce_filter(page, to_akakce, report):
-            p["lowest_note"] = "Son 1 ayın en düşük fiyatı (Akakçe)"
+            p["lowest_note"] = "Son 6 ayın en düşük fiyatı (Akakçe)"
             passed.append(p)
     return passed
 
