@@ -231,11 +231,17 @@ EXTRACT_JS = r"""
     if (others.size > 1) continue;  // birden fazla ürün içeren kutuları atla
     seen.add(href);
     const badge = /en çok|satan|kargo|sepetinde|kaçırma|kupon|teslimat|tl\b|^\d|^\(|puan|indirim|fırsat|yeni/i;
-    const lines = (a.innerText || el.innerText || '').split('\n').map(s => s.trim())
+    const lines = ((a.innerText || '') + '\n' + (el.innerText || '')).split('\n').map(s => s.trim())
       .filter(s => s.length >= 12 && !badge.test(s));
-    const cands = [a.getAttribute('title'), ...[...el.querySelectorAll('h2, h3')].map(h => h.innerText), ...lines]
-      .map(s => (s || '').trim()).filter(s => s.length >= 8 && !badge.test(s));
-    const title = (cands[0] || a.innerText.split('\n')[0] || '').trim();
+    const notTitle = /^(teslimat|kargo|bugün|yarın|en çok|ek \d|kampanya|ürün puanı|sepete özel|peşin fiyat|\d)/i;
+    const named = [...el.querySelectorAll('h2, h3, [data-test-id*="title"], [class*="title"], [class*="Title"], [class*="name"]')]
+      .map(h => h.innerText);
+    const imgAlt = el.querySelector('img[alt]')?.getAttribute('alt');
+    const cands = [a.getAttribute('title'), ...named, ...lines, imgAlt]
+      .map(s => (s || '').split('\n')[0].trim())
+      .filter(s => s.length >= 8 && !notTitle.test(s) && !/\d\s*TL$/i.test(s));
+    const title = (cands[0] || '').trim();
+    if (!title) continue;
     const bits = [];
     for (const x of el.querySelectorAll('*')) {
       if (x.children.length) continue;
@@ -556,6 +562,8 @@ async def akakce_check(page, p):
     ours = p["new"]
     if not ours:
         return False, "fiyat yok", low
+    if ours < min6 * 0.5:   # Akakçe'nin 6 aylık en düşüğünün yarısından ucuz: büyük ihtimalle farklı paket/varyant
+        return False, f"şüpheli eşleşme (Akakçe 6 ay en düşük {fmt_price(min6)} TL)", low
     if ours > min6 * AKAKCE_TOLERANS:
         return False, f"6 ayda daha düşük görmüş ({fmt_price(min6)} TL)", low
     if ours > low * AKAKCE_TOLERANS:
@@ -575,7 +583,7 @@ async def akakce_filter(page, cands, report):
     for p in cands:
         key = p["url"]
         c = cache.get(key)
-        if c and c.get("price") == p["new"] and not c["why"].startswith(("cümle", "6 aylık analiz")):
+        if c and c.get("price") == p["new"] and c.get("title") == p["title"] and not c["why"].startswith(("cümle", "6 aylık analiz")):
             ok, why, low = c["ok"], c["why"] + " (önbellek)", c.get("low")
         else:
             if checked >= AKAKCE_MAX_KONTROL:
@@ -585,7 +593,7 @@ async def akakce_filter(page, cands, report):
                 ok, why, low = await akakce_check(page, p)
             except Exception as e:
                 ok, why, low = False, f"hata: {str(e)[:60]}", None
-            cache[key] = {"ok": ok, "why": why, "low": low, "price": p["new"], "t": now}
+            cache[key] = {"title": p["title"], "ok": ok, "why": why, "low": low, "price": p["new"], "t": now}
             await page.wait_for_timeout(random.randint(1500, 3000))
         report.append(f"{'✅' if ok else '✗'} {p['title'][:45]} | bizde {fmt_price(p['new'] or 0)} | "
                       f"Akakçe {fmt_price(low) if low else '-'} | {why}")
