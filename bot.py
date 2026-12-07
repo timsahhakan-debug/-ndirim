@@ -220,9 +220,13 @@ EXTRACT_JS = r"""
   const out = [];
   const seen = new Set();
   const isProduct = h => /-p(m)?-[A-Za-z0-9]+/.test(h) || /n11\.com\/urun\//.test(h);
+  // Hepsiburada: sadece asıl kategori listesini al (öneri/reklam şeritlerini atla)
+  const mainLists = new Set([...document.querySelectorAll('h2[id^="product-title"]')]
+    .map(h => h.closest('ul')).filter(Boolean));
   for (const a of document.querySelectorAll('a[href]')) {
     const href = a.href.split('?')[0].split('#')[0];
     if (!isProduct(href) || seen.has(href)) continue;
+    if (mainLists.size && !mainLists.has(a.closest('ul'))) continue;
     let el = a.closest('li, article') || a;
     let i = 0;
     while (el && !/TL/.test(el.innerText || '') && i < 6) { el = el.parentElement; i++; }
