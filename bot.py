@@ -110,7 +110,8 @@ GECMIS_MIN_GUN = 30        # kendi geçmişimize güvenmek için gereken en az g
 SAMPLES = {}               # teşhis için örnek kutular
 TESHIS_MODU = False        # True iken ürün göndermez, örnek kutuların içeriğini gönderir
 MAX_MESSAGES_PER_RUN = 40  # bir çalışmada en fazla kaç ürün gönderilecek
-RESEND_AFTER_DAYS = 7      # aynı ürün kaç gün sonra tekrar gönderilebilir
+RESEND_AFTER_DAYS = 30     # gönderilen ürün kaydı kaç gün tutulsun
+RESEND_MIN_DROP = 0.02     # aynı ürün ancak fiyatı en az %2 daha düşerse tekrar gönderilir
 
 # =======================================================
 
@@ -776,6 +777,19 @@ def format_message(p) -> str:
     return "\n".join(lines)
 
 
+TR_FP = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+
+
+def fingerprint(title, price):
+    """Aynı ürünün farklı linklerini yakalamak için: sadeleştirilmiş ad + fiyat."""
+    words = re.findall(r"[a-z0-9]+", (title or "").translate(TR_FP).lower())
+    return " ".join(sorted(set(words))) + "|" + str(round(price or 0))
+
+
+def _norm_entry(v):
+    return v if isinstance(v, dict) else {"t": v}
+
+
 def load_state():
     try:
         src = STATE_FILE if STATE_FILE.exists() else LEGACY_STATE
@@ -783,7 +797,33 @@ def load_state():
     except Exception:
         data = {}
     cutoff = time.time() - RESEND_AFTER_DAYS * 86400
-    return {k: v for k, v in data.items() if v > cutoff}
+    data = {k: _norm_entry(v) for k, v in data.items()}
+    return {k: v for k, v in data.items() if v.get("t", 0) > cutoff}
+
+
+def load_global_fingerprints():
+    """Tüm işlerin (hb1, hb2, trendyol, n11...) gönderdiği ürünlerin parmak izleri."""
+    cutoff = time.time() - RESEND_AFTER_DAYS * 86400
+    fps = set()
+    for f in Path(__file__).parent.glob("sent*.json"):
+        try:
+            for v in json.loads(f.read_text(encoding="utf-8")).values():
+                v = _norm_entry(v)
+                if v.get("k") and v.get("t", 0) > cutoff:
+                    fps.add(v["k"])
+        except Exception:
+            continue
+    return fps
+
+
+def already_sent(p, state, fps):
+    """Aynı link ve fiyatı belirgin düşmemişse, ya da aynı ad+fiyat başka linkte gönderildiyse True."""
+    prev = state.get(p["url"])
+    if prev:
+        old = prev.get("p")
+        if not old or not p.get("new") or p["new"] > old * (1 - RESEND_MIN_DROP):
+            return True
+    return fingerprint(p.get("title"), p.get("new")) in fps
 
 
 def save_state(state):
@@ -848,7 +888,7 @@ async def main():
         state_pre = load_state()
         uniq_pre = {}
         for p in sorted(found, key=lambda p: -p["disc"]):
-            if p["url"] not in state_pre and p["url"] not in uniq_pre:
+            if not already_sent(p, state_pre, load_global_fingerprints()) and p["url"] not in uniq_pre:
                 uniq_pre[p["url"]] = p
         akakce_report = []
         today = int(time.time() // 86400)
@@ -910,10 +950,14 @@ async def main():
         return
 
     # Aynı ürünü tekrar gönderme, en yüksek indirimden başla
-    unique = {}
-    for p in found:
-        if p["url"] not in state and p["url"] not in unique:
-            unique[p["url"]] = p
+    unique, seen_fp = {}, set()
+    fps = load_global_fingerprints()
+    for p in sorted(found, key=lambda p: -p["disc"]):
+        fp = fingerprint(p.get("title"), p.get("new"))
+        if p["url"] in unique or fp in seen_fp or already_sent(p, state, fps):
+            continue
+        seen_fp.add(fp)
+        unique[p["url"]] = p
     to_send = sorted(unique.values(), key=lambda p: p["disc"], reverse=True)
 
     print(f"Toplam {len(found)} uygun ürün, {len(to_send)} yeni.")
@@ -938,7 +982,9 @@ async def main():
     sent = 0
     for p in to_send[:MAX_MESSAGES_PER_RUN]:
         if send_telegram(format_message(p)):
-            state[p["url"]] = time.time()
+            state[p["url"]] = {"t": time.time(), "p": p.get("new"),
+                               "k": fingerprint(p.get("title"), p.get("new"))}
+            save_state(state)  # yarıda kesilirse kayıt kaybolmasın
             sent += 1
         time.sleep(1.2)
 
