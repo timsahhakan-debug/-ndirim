@@ -226,7 +226,14 @@ EXTRACT_JS = r"""
   for (const a of document.querySelectorAll('a[href]')) {
     const href = a.href.split('?')[0].split('#')[0];
     if (!isProduct(href) || seen.has(href)) continue;
-    if (mainLists.size && !mainLists.has(a.closest('ul'))) continue;
+    if (mainLists.size) {  // kart asıl listenin doğrudan elemanı olmalı ve tek ürün içermeli
+      let card = a.parentElement;
+      while (card && !mainLists.has(card.parentElement)) card = card.parentElement;
+      if (!card || !card.querySelector('h2[id^="product-title"]')) continue;
+      const ids = new Set([...card.querySelectorAll('a[href]')]
+        .map(x => x.href.split('?')[0].split('#')[0]).filter(isProduct));
+      if (ids.size > 1) continue;
+    }
     let el = a.closest('li, article') || a;
     let i = 0;
     while (el && !/TL/.test(el.innerText || '') && i < 6) { el = el.parentElement; i++; }
