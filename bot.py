@@ -81,6 +81,13 @@ TRENDYOL_CATEGORIES = {
     "Elektronik": "https://www.trendyol.com/butik/liste/5/elektronik",
     "Kadın": "https://www.trendyol.com/butik/liste/1/kadin",
     "Erkek": "https://www.trendyol.com/butik/liste/2/erkek",
+    "Laptop": "https://www.trendyol.com/laptop-x-c103108",
+    "Masaüstü Bilgisayar": "https://www.trendyol.com/masaustu-bilgisayar-x-c103670",
+    "Bilgisayar & Tablet": "https://www.trendyol.com/bilgisayar-tablet-x-c103660",
+    "Tablet": "https://www.trendyol.com/tablet-x-c103665",
+    "Monitör": "https://www.trendyol.com/monitor-x-c103668",
+    "Klavye": "https://www.trendyol.com/klavye-x-c103671",
+    "SSD": "https://www.trendyol.com/ssd-x-c104112",
 }
 TRENDYOL_PAGES = 1         # Trendyol'da kategori başına sayfa
 TRENDYOL_TESHIS = False    # True iken Trendyol ürünleri gönderilmez, örnek kutular gönderilir
@@ -102,6 +109,10 @@ N11_CATEGORIES = {
     "Erkek Bakım": "https://www.n11.com/erkek-bakim-urunleri",
     "Kadın Bakım": "https://www.n11.com/kadin-bakim-urunleri",
     "Oto Aksesuar & Tuning": "https://www.n11.com/aksesuar-ve-tuning",
+    "Dizüstü Bilgisayar": "https://www.n11.com/bilgisayar/dizustu-bilgisayar",
+    "Bilgisayar Bileşenleri": "https://www.n11.com/bilgisayar/bilgisayar-bilesenleri",
+    "Bilgisayar Çevre Birimleri": "https://www.n11.com/bilgisayar/cevre-birimleri",
+    "Tablet": "https://www.n11.com/bilgisayar/ipad-ve-tablet",
 }
 N11_PAGES = 1              # N11'de kategori başına sayfa
 N11_TESHIS = False         # True iken N11 ürünleri gönderilmez, örnek kutular gönderilir
