@@ -58,6 +58,14 @@ CATEGORIES = {
     "Erkek Giyim": "https://www.hepsiburada.com/erkek-giyim-modelleri-c-12087177",
     "Erkek Kol Saati": "https://www.hepsiburada.com/erkek-kol-saatleri-c-25008404",
     "Kadın Kol Saati": "https://www.hepsiburada.com/bayan-kol-saatleri-c-25008405",
+    "Bilgisayarlar": "https://www.hepsiburada.com/bilgisayarlar-c-3000500",
+    "Bilgisayar Çevre Birimleri": "https://www.hepsiburada.com/cevre-birimleri-c-3013120",
+    "Veri Depolama": "https://www.hepsiburada.com/veri-depolama-urunleri-c-3013121",
+    "Bilgisayar Parçaları": "https://www.hepsiburada.com/bilgisayar-parcalari-c-8",
+    "Tablet": "https://www.hepsiburada.com/tablet-c-3008012",
+    "Yazıcı": "https://www.hepsiburada.com/yazicilar-c-3013118",
+    "Ağ & Modem": "https://www.hepsiburada.com/ag-modemler-c-3013122",
+    "Bilgisayar Aksesuarları": "https://www.hepsiburada.com/bilgisayar-aksesuarlari-c-42",
 }
 
 MIN_DISCOUNT = 30          # yüzde olarak minimum indirim
